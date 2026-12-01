@@ -1,245 +1,111 @@
+from pathlib import Path
+from urllib.parse import urlparse
+
 import yt_dlp
+
+from src.models.download import Download
+from src.models.settings import Settings
+from src.services.progress import ProgressManager
+
+QUALITY_FORMATS = {
+    "low": "worst/worstvideo+worstaudio",
+    "medium": "bestvideo[height<=720]+bestaudio/best[height<=720]",
+    "high": "bestvideo+bestaudio/best",
+}
+
+PROXY_SCHEMES = {
+    "http": "http",
+    "socks": "socks5h",
+}
+
+YOUTUBE_HOSTS = {"youtube.com", "youtu.be"}
+
+
+def is_youtube_url(url: str) -> bool:
+    host = (urlparse(url).hostname or "").lower()
+    return host in YOUTUBE_HOSTS or host.endswith(".youtube.com")
 
 
 class YTDLPLogger:
+    """Send yt-dlp messages to the app log instead of the terminal."""
 
-    def __init__(self, progress_manager):
+    def __init__(self, progress: ProgressManager):
+        self.progress = progress
 
-        self.progress_manager = progress_manager
+    def debug(self, message: str) -> None:
+        if not message.startswith("[debug]"):
+            self.progress.log(message)
 
+    def warning(self, message: str) -> None:
+        self.progress.log(f"WARNING: {message}")
 
-    def debug(self, message):
-
-        if message.startswith("[debug]"):
-
-            return
-
-        self.progress_manager.log(
-            message
-        )
-
-
-    def warning(self, message):
-
-        self.progress_manager.log(
-            f"WARNING: {message}"
-        )
-
-
-    def error(self, message):
-
-        self.progress_manager.log(
-            f"ERROR: {message}"
-        )
+    def error(self, message: str) -> None:
+        self.progress.log(f"ERROR: {message}")
 
 
 class Downloader:
-
-    def __init__(self, settings, progress_manager=None):
-
+    def __init__(self, settings: Settings, progress: ProgressManager):
         self.settings = settings
-        self.progress_manager = progress_manager
+        self.progress = progress
 
+    def download(self, urls: list[str]) -> None:
+        try:
+            Path(self.settings.save_path).mkdir(parents=True, exist_ok=True)
+        except OSError as error:
+            self.progress.log(f"Cannot create download folder: {error}")
+            return
 
-    def download(self, links):
+        downloads = [self.progress.create(url) for url in urls]
 
-        self.log(
-            "Downloader started"
-        )
-
-        for link in links:
-
-            self.log(
-                f"Processing: {link}"
-            )
-
-            if self.is_youtube_url(link):
-
-                self.log(
-                    "Detected YouTube URL"
-                )
-
-                if not self.settings.browser_cookies_enabled:
-
-                    self.log(
-                        "YouTube download skipped: "
-                        "Browser cookies are disabled"
-                    )
-
-                    continue
-
-
-            options = self.get_options(link)
-
-            self.log(
-                "Creating download task"
-            )
-
-            if self.progress_manager:
-
-                download = (
-                    self.progress_manager
-                    .create(link)
-                )
-
-                options["progress_hooks"] = [
-                    self.progress_manager.hook(download)
-                ]
-
+        for download in downloads:
+            url = download.url
+            self.progress.log(f"Downloading: {url}")
 
             try:
-
-                self.log(
-                    "Creating YoutubeDL instance"
-                )
-
-                with yt_dlp.YoutubeDL(options) as ydl:
-
-                    self.log(
-                        "Calling yt-dlp download()"
-                    )
-
-                    ydl.download([link])
-
-
-                self.log(
-                    "yt-dlp finished"
-                )
-
-
+                with yt_dlp.YoutubeDL(self.options(url, download)) as ydl:
+                    result = ydl.download([url])
             except Exception as error:
+                download.fail()
+                self.progress.log(f"Failed: {url} ({error})")
+                continue
 
-                self.log(
-                    f"Download exception: {error}"
-                )
+            if result:
+                download.fail()
+                self.progress.log(f"Failed: {url}")
+            else:
+                download.status = "finished"
+                download.progress = 100.0
+                self.progress.log(f"Done: {url}")
 
-
-    def get_options(self, link):
-
-        self.log(
-            "Building yt-dlp options"
-        )
-
+    def options(self, url: str, download: Download) -> dict:
         options = {
-
-            "outtmpl":
-                f"{self.settings.save_path}/%(title)s.%(ext)s",
-
-            "format":
-                self.get_quality(),
-
-            "merge_output_format":
-                "mp4",
-
-            "nocheckcertificate":
-                self.settings.trust_all_certificates,
-
-            "ignoreerrors":
-                True,
-
-            "logger":
-                YTDLPLogger(
-                    self.progress_manager
-                ),
-
-            "verbose":
-                True,
+            "outtmpl": str(Path(self.settings.save_path) / "%(title)s.%(ext)s"),
+            "format": QUALITY_FORMATS.get(
+                self.settings.download_quality,
+                QUALITY_FORMATS["high"],
+            ),
+            "merge_output_format": "mp4",
+            "nocheckcertificate": self.settings.trust_all_certificates,
+            "ignoreerrors": True,
+            "noprogress": True,
+            "logger": YTDLPLogger(self.progress),
+            "progress_hooks": [self.progress.hook(download)],
         }
 
-
-        if self.settings.proxy_enabled:
-
-            if self.settings.proxy_type == "http":
-
-                proxy = "http://"
-
-            else:
-
-                proxy = "socks5h://"
-
-
+        if (
+            self.settings.proxy_enabled
+            and self.settings.proxy_ip
+            and self.settings.proxy_port
+        ):
+            scheme = PROXY_SCHEMES.get(self.settings.proxy_type, "socks5h")
             options["proxy"] = (
-                f"{proxy}"
-                f"{self.settings.proxy_ip}:"
-                f"{self.settings.proxy_port}"
+                f"{scheme}://{self.settings.proxy_ip}:{self.settings.proxy_port}"
             )
-
-            self.log(
-                f"Proxy enabled: {proxy}"
-            )
-
 
         if self.settings.browser_cookies_enabled:
+            options["cookiesfrombrowser"] = (self.settings.browser,)
 
-            options["cookiesfrombrowser"] = (
-                self.settings.browser,
-            )
-
-            self.log(
-                f"Browser cookies: {self.settings.browser}"
-            )
-
-
-        if self.is_youtube_url(link):
-
-            options["remote_components"] = [
-                "ejs:github"
-            ]
-
-            self.log(
-                "Enabled YouTube remote components: ejs:github"
-            )
-
+        if is_youtube_url(url):
+            options["remote_components"] = ["ejs:github"]
 
         return options
-
-
-    def get_quality(self):
-
-        if self.settings.download_quality == "low":
-
-            return (
-                "worst/"
-                "worstvideo+worstaudio"
-            )
-
-
-        if self.settings.download_quality == "medium":
-
-            return (
-                "bestvideo[height<=720]+bestaudio/"
-                "best[height<=720]"
-            )
-
-
-        return (
-            "bestvideo+bestaudio/"
-            "best"
-        )
-
-
-    def is_youtube_url(self, url):
-
-        youtube_domains = [
-            "youtube.com",
-            "www.youtube.com",
-            "youtu.be",
-        ]
-
-        return any(
-            domain in url
-            for domain in youtube_domains
-        )
-
-
-    def log(self, message):
-
-        if self.progress_manager:
-
-            self.progress_manager.log(
-                message
-            )
-
-        else:
-
-            print(message)
