@@ -1,79 +1,59 @@
 import json
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
-import sys
 
+from src.paths import app_dir
+
+SETTINGS_FILE = app_dir() / "settings.json"
+DEFAULT_DOWNLOAD_DIR = app_dir() / "downloads"
+
+
+@dataclass
 class Settings:
+    save_path: str = field(default_factory=lambda: str(DEFAULT_DOWNLOAD_DIR))
+    proxy_enabled: bool = False
+    proxy_type: str = "socks"
+    proxy_ip: str = ""
+    proxy_port: str = ""
+    download_quality: str = "high"
+    trust_all_certificates: bool = False
+    browser_cookies_enabled: bool = False
+    browser: str = "firefox"
 
-    def __init__(self):
+    @classmethod
+    def load(cls) -> "Settings":
+        """Read settings from disk, falling back to the defaults."""
+        settings = cls()
 
-        if getattr(sys, "frozen", False):
-            base_dir = Path(sys.executable).parent
+        if SETTINGS_FILE.exists():
+            try:
+                data = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                data = {}
+
+            names = {item.name for item in fields(cls)}
+            for name, value in data.items():
+                if name in names:
+                    setattr(settings, name, value)
         else:
-            base_dir = Path(__file__).resolve().parents[2]
+            settings.save()
 
-        downloads_path = base_dir / "downloads"
-        downloads_path.mkdir(parents=True, exist_ok=True)
+        if not settings.save_path:
+            settings.save_path = str(DEFAULT_DOWNLOAD_DIR)
 
-        self.file_path = Path(base_dir / "settings.json")
-        self.save_path = str(base_dir / "downloads")
-        self.proxy_enabled = False
-        self.proxy_type = "socks"
-        self.proxy_ip = ""
-        self.proxy_port = ""
-        self.download_quality = "high"
-        self.trust_all_certificates = False
+        try:
+            Path(settings.save_path).expanduser().mkdir(
+                parents=True,
+                exist_ok=True,
+            )
+        except OSError:
+            settings.save_path = str(DEFAULT_DOWNLOAD_DIR)
+            DEFAULT_DOWNLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
-        self.browser_cookies_enabled = False
-        self.browser = "firefox"
+        return settings
 
-        self.load()
-
-    def load(self):
-
-        if not self.file_path.exists():
-
-            self.save()
-            return
-
-        with open(self.file_path, "r") as file:
-
-            data = json.load(file)
-
-        self.save_path = data.get("save_path", self.save_path)
-        self.proxy_enabled = data.get("proxy_enabled", self.proxy_enabled)
-        self.proxy_type = data.get("proxy_type", self.proxy_type)
-        self.proxy_ip = data.get("proxy_ip", self.proxy_ip)
-        self.proxy_port = data.get("proxy_port", self.proxy_port)
-        self.download_quality = data.get("download_quality", self.download_quality)
-        self.trust_all_certificates = data.get(
-            "trust_all_certificates",
-            self.trust_all_certificates,
+    def save(self) -> None:
+        SETTINGS_FILE.write_text(
+            json.dumps(asdict(self), indent=4),
+            encoding="utf-8",
         )
-
-        self.browser_cookies_enabled = data.get(
-            "browser_cookies_enabled",
-            self.browser_cookies_enabled,
-        )
-
-        self.browser = data.get(
-            "browser",
-            self.browser,
-        )
-
-    def save(self):
-
-        data = {
-            "save_path": self.save_path,
-            "proxy_enabled": self.proxy_enabled,
-            "proxy_type": self.proxy_type,
-            "proxy_ip": self.proxy_ip,
-            "proxy_port": self.proxy_port,
-            "download_quality": self.download_quality,
-            "trust_all_certificates": self.trust_all_certificates,
-            "browser_cookies_enabled": self.browser_cookies_enabled,
-            "browser": self.browser,
-        }
-
-        with open(self.file_path, "w") as file:
-
-            json.dump(data, file, indent=4)

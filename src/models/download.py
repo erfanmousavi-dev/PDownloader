@@ -1,32 +1,55 @@
+from dataclasses import dataclass
+from pathlib import Path
+
+
+@dataclass
 class Download:
+    url: str
+    title: str = ""
+    status: str = "waiting"
+    progress: float = 0.0
+    speed: str = ""
+    eta: str = ""
 
-    def __init__(self, url):
-        self.url = url
-        self.title = url
-        self.progress = 0
-        self.speed = ""
-        self.eta = ""
-        self.status = "waiting"
+    def __post_init__(self):
+        if not self.title:
+            self.title = self.url
 
-    def update(self, data):
+    def update(self, data: dict) -> None:
+        """Apply one progress event from yt-dlp."""
+        status = data.get("status")
 
-        if "filename" in data:
-            self.title = data["filename"]
-
-        if data["status"] == "downloading":
-
+        if status == "downloading":
             self.status = "downloading"
-
-            total = (data.get("total_bytes") or data.get("total_bytes_estimate"))
-
-            if total:
-
-                self.progress = (data["downloaded_bytes"] / total) * 100
-
             self.speed = data.get("_speed_str", "")
             self.eta = data.get("_eta_str", "")
 
-        elif data["status"] == "finished":
+            total = data.get("total_bytes") or data.get("total_bytes_estimate")
+            if total:
+                downloaded = data.get("downloaded_bytes", 0)
+                self.progress = downloaded / total * 100
 
-            self.progress = 100
+        elif status == "finished":
             self.status = "finished"
+            self.progress = 100.0
+            self.speed = ""
+            self.eta = ""
+
+        elif status == "error":
+            self.status = "error"
+            self.speed = ""
+            self.eta = ""
+
+        filename = data.get("filename")
+        info = data.get("info_dict") or {}
+        title = info.get("title")
+
+        if title:
+            self.title = title
+        elif filename:
+            self.title = Path(filename).name
+
+    def fail(self) -> None:
+        self.status = "error"
+        self.speed = ""
+        self.eta = ""
