@@ -1,161 +1,198 @@
-from textual.widgets import (Label, Input, Checkbox, Select, Button)
+from pathlib import Path
 
-from src.ui.screens.base import BaseScreen
+from textual.app import ComposeResult
+from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.screen import ModalScreen
+from textual.widgets import Button, Checkbox, Input, Label, Select, Static
+
+from src.models.settings import Settings
+
+QUALITY_OPTIONS = [
+    ("Low", "low"),
+    ("Medium (720p)", "medium"),
+    ("High (best)", "high"),
+]
+
+PROXY_OPTIONS = [
+    ("HTTP", "http"),
+    ("SOCKS5", "socks"),
+]
+
+BROWSER_OPTIONS = [
+    ("Firefox", "firefox"),
+    ("Chrome", "chrome"),
+]
+
+# widget id -> Settings attribute
+FIELDS = {
+    "save-path": "save_path",
+    "quality": "download_quality",
+    "proxy-enabled": "proxy_enabled",
+    "proxy-type": "proxy_type",
+    "proxy-ip": "proxy_ip",
+    "proxy-port": "proxy_port",
+    "trust-certificates": "trust_all_certificates",
+    "cookies-enabled": "browser_cookies_enabled",
+    "browser": "browser",
+}
 
 
-class OptionsScreen(BaseScreen):
+def select_value(options: list[tuple[str, str]], value: str) -> str:
+    """Use `value` if the Select knows it, otherwise the first option."""
+    allowed = [option_value for _, option_value in options]
+    return value if value in allowed else allowed[0]
 
-    def __init__(self, settings):
 
+def field(label: str, widget) -> ComposeResult:
+    """A compact one-line settings row: label on the left, field on the right."""
+    with Horizontal(classes="field"):
+        yield Label(label, classes="field-label")
+        yield widget
+
+
+class OptionsScreen(ModalScreen):
+    BINDINGS = [("escape", "cancel", "Cancel")]
+
+    def __init__(self, settings: Settings):
         super().__init__()
-
         self.settings = settings
 
-    def screen_content(self):
+    def compose(self) -> ComposeResult:
+        with Vertical(id="options-dialog"):
+            yield Static("Options", classes="modal-title")
 
-        yield Label("\n")
-        yield Label("Options Screen")
-        yield Label("\n")
+            with VerticalScroll(id="options-body"):
+                yield from field(
+                    "Save folder",
+                    Input(
+                        value=self.settings.save_path,
+                        id="save-path",
+                        compact=True,
+                    ),
+                )
+                yield from field(
+                    "Quality",
+                    Select(
+                        QUALITY_OPTIONS,
+                        value=select_value(
+                            QUALITY_OPTIONS,
+                            self.settings.download_quality,
+                        ),
+                        id="quality",
+                        allow_blank=False,
+                        compact=True,
+                    ),
+                )
 
-        yield Label("Save Path")
-        yield Input(
-            value=self.settings.save_path,
-            id="save_path"
-        )
+                yield Static("Proxy", classes="section-title")
+                yield Checkbox(
+                    "Use a proxy",
+                    value=self.settings.proxy_enabled,
+                    id="proxy-enabled",
+                    compact=True,
+                )
+                yield from field(
+                    "Type",
+                    Select(
+                        PROXY_OPTIONS,
+                        value=select_value(
+                            PROXY_OPTIONS,
+                            self.settings.proxy_type,
+                        ),
+                        id="proxy-type",
+                        allow_blank=False,
+                        compact=True,
+                    ),
+                )
+                yield from field(
+                    "Host",
+                    Input(
+                        value=self.settings.proxy_ip,
+                        placeholder="127.0.0.1",
+                        id="proxy-ip",
+                        compact=True,
+                    ),
+                )
+                yield from field(
+                    "Port",
+                    Input(
+                        value=self.settings.proxy_port,
+                        placeholder="8080",
+                        id="proxy-port",
+                        compact=True,
+                    ),
+                )
 
-        yield Label("\n")
+                yield Static("Security", classes="section-title")
+                yield Checkbox(
+                    "Trust all certificates",
+                    value=self.settings.trust_all_certificates,
+                    id="trust-certificates",
+                    compact=True,
+                )
 
-        yield Checkbox(
-            "Enable Proxy",
-            value=self.settings.proxy_enabled,
-            id="proxy_enabled"
-        )
+                yield Static("Cookies", classes="section-title")
+                yield Checkbox(
+                    "Use cookies from my browser",
+                    value=self.settings.browser_cookies_enabled,
+                    id="cookies-enabled",
+                    compact=True,
+                )
+                yield from field(
+                    "Browser",
+                    Select(
+                        BROWSER_OPTIONS,
+                        value=select_value(
+                            BROWSER_OPTIONS,
+                            self.settings.browser,
+                        ),
+                        id="browser",
+                        allow_blank=False,
+                        compact=True,
+                    ),
+                )
 
-        yield Label("\n")
+            with Horizontal(classes="modal-actions"):
+                yield Button("Save", id="save", variant="primary")
+                yield Button("Cancel", id="cancel")
 
-        yield Label("Proxy Type")
-        yield Select(
-            [
-                ("HTTP", "http"),
-                ("SOCKS", "socks"),
-            ],
-            value=self.settings.proxy_type,
-            id="proxy_type"
-        )
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "save":
+            self.save()
+        elif event.button.id == "cancel":
+            self.dismiss()
 
-        yield Label("\n")
+    def action_cancel(self) -> None:
+        self.dismiss()
 
-        yield Label("Proxy IP")
-        yield Input(
-            value=self.settings.proxy_ip,
-            id="proxy_ip"
-        )
+    def save(self) -> None:
+        save_path = self.query_one("#save-path", Input).value.strip()
 
-        yield Label("\n")
+        if not save_path:
+            self.notify("Please choose a download folder", severity="error")
+            return
 
-        yield Label("Proxy Port")
-        yield Input(
-            value=self.settings.proxy_port,
-            id="proxy_port"
-        )
+        try:
+            Path(save_path).expanduser().mkdir(parents=True, exist_ok=True)
+        except OSError as error:
+            self.notify(f"Cannot use that folder: {error}", severity="error")
+            return
 
-        yield Label("\n")
+        for widget_id, attribute in FIELDS.items():
+            setattr(
+                self.settings,
+                attribute,
+                self.query_one(f"#{widget_id}").value,
+            )
 
-        yield Label("Download Quality")
-        yield Select(
-            [
-                ("Low", "low"),
-                ("Medium", "medium"),
-                ("High", "high"),
-            ],
-            value=self.settings.download_quality,
-            id="download_quality"
-        )
+        self.settings.save_path = str(Path(save_path).expanduser())
 
-        yield Label("\n")
-
-        yield Checkbox(
-            "Trust all certificates",
-            value=self.settings.trust_all_certificates,
-            id="trust_certificates"
-        )
-
-        yield Label("\n")
-
-        yield Label("Browser Cookies")
-
-        yield Checkbox(
-            "Enable browser cookies",
-            value=self.settings.browser_cookies_enabled,
-            id="browser_cookies_enabled"
-        )
-
-        yield Label("\n")
-
-        yield Label("Browser")
-
-        yield Select(
-            [
-                ("Firefox", "firefox"),
-                ("Chrome", "chrome"),
-            ],
-            value=self.settings.browser,
-            id="browser"
-        )
-
-        yield Label("\n")
-
-        yield Button(
-            "Save Settings",
-            id="save_settings"
-        )
-
-
-    def on_button_pressed(self, event: Button.Pressed):
-
-        if event.button.id == "save_settings":
-
-            self.save_settings()
-
-
-    def save_settings(self):
-
-        self.settings.save_path = (
-            self.query_one("#save_path").value
-        )
-
-        self.settings.proxy_enabled = (
-            self.query_one("#proxy_enabled").value
-        )
-
-        self.settings.proxy_type = (
-            self.query_one("#proxy_type").value
-        )
-
-        self.settings.proxy_ip = (
-            self.query_one("#proxy_ip").value
-        )
-
-        self.settings.proxy_port = (
-            self.query_one("#proxy_port").value
-        )
-
-        self.settings.download_quality = (
-            self.query_one("#download_quality").value
-        )
-
-        self.settings.trust_all_certificates = (
-            self.query_one("#trust_certificates").value
-        )
-
-        self.settings.browser_cookies_enabled = (
-            self.query_one("#browser_cookies_enabled").value
-        )
-
-        self.settings.browser = (
-            self.query_one("#browser").value
-        )
-
-        self.settings.save()
+        try:
+            self.settings.save()
+        except OSError as error:
+            self.notify(f"Could not save settings: {error}", severity="error")
+            return
 
         self.app.notify("Settings saved")
+        self.app.progress.log("Settings saved")
+        self.dismiss()

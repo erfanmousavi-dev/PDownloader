@@ -1,101 +1,74 @@
-import sys
-from pathlib import Path
-
 from datetime import datetime
 
-from textual.widgets import Label, RichLog, Button
+from textual.app import ComposeResult
+from textual.containers import Horizontal, Vertical
+from textual.screen import ModalScreen
+from textual.widgets import Button, RichLog, Static
 
-from src.ui.screens.base import BaseScreen
-
-
-class LogsScreen(BaseScreen):
-
-    def screen_content(self):
-
-        yield Label("Application Logs")
-
-        yield Button(
-            "Save Logs",
-            id="save_logs",
-        )
-
-        yield RichLog(
-            id="logs",
-            wrap=True,
-            highlight=True,
-            markup=False,
-        )
+from src.paths import logs_dir
 
 
-    def on_mount(self):
+class LogsScreen(ModalScreen):
+    BINDINGS = [("escape", "close", "Close")]
 
-        self.log_widget = self.query_one(
-            "#logs",
-            RichLog,
-        )
+    def __init__(self):
+        super().__init__()
+        self.shown_lines = 0
 
-        for log in self.app.progress_manager.get_logs():
+    def compose(self) -> ComposeResult:
+        with Vertical(id="logs-dialog"):
+            yield Static("Logs", classes="modal-title")
+            yield RichLog(id="log-view", wrap=True, markup=False)
 
-            self.log_widget.write(log)
+            with Horizontal(classes="modal-actions"):
+                yield Button("Save to file", id="save")
+                yield Button("Clear", id="clear")
+                yield Button("Close", id="close", variant="primary")
 
+    def on_mount(self) -> None:
+        self.write_new_logs()
+        self.set_interval(0.25, self.write_new_logs)
 
-        self.app.progress_manager.set_log_callback(
-            self.add_log
-        )
+    def write_new_logs(self) -> None:
+        lines = self.app.progress.logs()
+        log_view = self.query_one("#log-view", RichLog)
 
+        for line in lines[self.shown_lines:]:
+            log_view.write(line)
 
-    def add_log(self, message):
+        self.shown_lines = len(lines)
 
-        self.log_widget.write(message)
-
-
-    def on_button_pressed(self, event: Button.Pressed):
-
-        if event.button.id == "save_logs":
-
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "close":
+            self.dismiss()
+        elif event.button.id == "save":
             self.save_logs()
+        elif event.button.id == "clear":
+            self.clear_logs()
 
+    def action_close(self) -> None:
+        self.dismiss()
 
-    def save_logs(self):
+    def save_logs(self) -> None:
+        lines = self.app.progress.logs()
 
-        if getattr(sys, "frozen", False):
-            base_dir = Path(sys.executable).parent
-        else:
-            base_dir = Path(__file__).resolve().parents[3]
-
-        logs_path = base_dir / "logs"
-        logs_path.mkdir(parents=True, exist_ok=True)
-    
-        logs = self.app.progress_manager.get_logs()
-
-        if not logs:
-
-            self.app.notify(
-                "No logs to save"
-            )
-
+        if not lines:
+            self.notify("No logs to save", severity="warning")
             return
 
-
-        filename = (
-            "pdownloader_log_"
-            f"{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}"
-            ".txt"
+        path = logs_dir() / (
+            f"pdownloader_{datetime.now():%Y-%m-%d_%H-%M-%S}.txt"
         )
 
-        save_path = logs_path / filename
+        try:
+            path.write_text("\n".join(lines), encoding="utf-8")
+        except OSError as error:
+            self.notify(f"Could not save logs: {error}", severity="error")
+            return
 
-        with open(
-            save_path,
-            "w",
-            encoding="utf-8",
-        ) as file:
+        self.notify(f"Saved {path.name}")
 
-            file.write(
-                "\n".join(logs)
-            )
-
-
-        self.app.notify(
-            f"Logs saved: {filename}"
-        )
+    def clear_logs(self) -> None:
+        self.app.progress.clear_logs()
+        self.query_one("#log-view", RichLog).clear()
+        self.shown_lines = 0
