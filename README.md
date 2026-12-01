@@ -11,13 +11,12 @@ If you notice any mistakes, bad practices, or unnecessary AI-generated code, ple
 # Screenshots
 
 <p align="center">
-  <img src="screenshots/1.png" width="48%" alt="Add Links Screen">
-  <img src="screenshots/2.png" width="48%" alt="Logs screen">
+  <img src="screenshots/1.png" width="48%" alt="Main screen with the link queue and download progress">
+  <img src="screenshots/3.png" width="48%" alt="Options">
 </p>
 
 <p align="center">
-  <img src="screenshots/3.png" width="48%" alt="Options Screen">
-  <img src="screenshots/4.png" width="48%" alt="Download Screen">
+  <img src="screenshots/2.png" width="48%" alt="Logs">
 </p>
 
 ---
@@ -71,19 +70,41 @@ Run the application:
 python main.py
 ```
 
+---
+
+# Usage
+
+Everything happens on one screen:
+
+1. Paste one or more links into the input and press **Enter**.
+2. Press **Ctrl+S** (or click **Download**) to start downloading the queue.
+3. Watch the progress bars. Use **Ctrl+O** for settings and **Ctrl+L** for logs at any time.
+
+| Key | Action |
+| --- | --- |
+| **Enter** | Add the pasted link(s) to the queue |
+| **Ctrl+S** | Download every link in the queue |
+| **Ctrl+R** | Remove the selected link |
+| **Ctrl+O** | Open options |
+| **Ctrl+L** | Open logs |
+| **Ctrl+Q** | Quit |
+
+Links can be separated by spaces or commas, and duplicate links are ignored.
+All buttons also work with the mouse.
+
+---
 
 # Features
 
-Currently supported features:
-
 * Video and audio downloads using yt-dlp
 * Terminal user interface using Textual
+* Single screen for links, progress, options and logs
 * Multiple download links
 * Custom download location
 * Download quality selection
 * Proxy support
 * Browser cookie support
-* Download progress display
+* Live download progress with speed and ETA
 * Application logs for debugging
 
 ---
@@ -110,13 +131,34 @@ and I will try to investigate the problem.
 
 # Settings
 
-You can configure settings from the Options screen, including:
+Open **Options** (**Ctrl+O**) to change:
 
 * Download folder
 * Download quality
 * Proxy settings
+* Certificate verification
 * Browser cookie settings
-* Certificate verification options
+
+Settings are stored in `settings.json` next to the application.
+
+---
+
+# How the Code Is Organized
+
+The code is split into small pieces:
+
+```
+src/
+  models/     plain data: settings and the state of one download
+  services/   yt-dlp wrapper, progress and log storage
+  ui/         Textual screens, widgets and styles
+  paths.py    where settings, downloads and logs are kept
+```
+
+Downloading happens in a background thread. The downloader writes progress and log
+lines into `ProgressManager`; the UI reads them a few times per second and updates
+the widgets. There are no callbacks between the worker and the interface, which
+keeps the flow easy to follow.
 
 ---
 
