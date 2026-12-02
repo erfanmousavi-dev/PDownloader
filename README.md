@@ -1,175 +1,261 @@
-## About This Project
+# PDownloader
 
-PDownloader is a terminal-based video and audio downloader that uses **yt-dlp** for downloading and **Textual** for the user interface.
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Textual](https://img.shields.io/badge/UI-Textual-5A5FD8)](https://textual.textualize.io/)
+[![yt-dlp](https://img.shields.io/badge/downloader-yt--dlp-red)](https://github.com/yt-dlp/yt-dlp)
+[![License](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
-I used **AI** tools during development to help with repetitive coding tasks, documentation cleanup, and translation. AI is a tool, and I still review, test, and maintain the code myself.
+PDownloader is a clean terminal downloader for video and audio, built with
+[yt-dlp](https://github.com/yt-dlp/yt-dlp) and [Textual](https://textual.textualize.io/).
+Paste links, press a key, and watch the downloads progress without leaving the terminal.
 
-If you notice any mistakes, bad practices, or unnecessary AI-generated code, please let me know politely by opening an issue. Suggestions and improvements are welcome!
-
----
-
-# Screenshots
-
-<p align="center">
-  <img src="screenshots/1.png" width="48%" alt="Main screen with the link queue and download progress">
-  <img src="screenshots/3.png" width="48%" alt="Options">
-</p>
-
-<p align="center">
-  <img src="screenshots/2.png" width="48%" alt="Logs">
-</p>
+> **AI disclosure:** This project was created with the help of AI tools. I review,
+> test, and maintain the code myself. If you find a mistake or a piece of code that
+> could be simpler, please open an issue — polite feedback is always welcome.
 
 ---
 
-# Installation
+## Contents
 
-There are two ways to use **PDownloader**:
+- [Features](#features)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Keyboard shortcuts](#keyboard-shortcuts)
+- [Settings](#settings)
+- [Where files are saved](#where-files-are-saved)
+- [Supported websites](#supported-websites)
+- [Troubleshooting](#troubleshooting)
+- [Project structure](#project-structure)
+- [Contributing](#contributing)
+- [AI assistance](#ai-assistance)
+- [License](#license)
 
-1. **Download the source code** and run it with Python.
-2. **Download a pre-built executable** from the GitHub Releases page for your operating system.
+---
 
-# Notice
+## Features
 
-If you use the pre-built executable, your operating system or antivirus may warn that it could be unsafe. This is because the application is not digitally signed by a certified developer. If you downloaded it from the official GitHub Releases page, you can safely choose **Run Anyway** (or the equivalent option on your operating system).
+- Download video and audio from YouTube, SoundCloud, and many other sites supported by yt-dlp.
+- Single terminal screen for links, progress, options, and logs.
+- Add several links at once (separated by spaces or commas).
+- Live progress with percentage, speed, and ETA.
+- Choose the download quality.
+- Custom download folder.
+- HTTP and SOCKS5 proxy support.
+- Use cookies from your browser when a site requires a signed-in session.
+- Optional certificate verification bypass for trusted networks.
+- Logs you can read and save for debugging.
+- Mouse and keyboard friendly.
 
-If you prefer to run the application from source, follow these steps:
+---
+
+## Requirements
+
+- **Python 3.10 or newer** when running from source.
+- **FFmpeg** is recommended. yt-dlp needs it to merge separate video and audio
+  streams, which is what the **High** quality setting uses.
+
+Install FFmpeg with your package manager:
+
+```bash
+# macOS (Homebrew)
+brew install ffmpeg
+
+# Debian / Ubuntu
+sudo apt install ffmpeg
+
+# Windows (winget)
+winget install Gyan.FFmpeg
+```
+
+---
+
+## Installation
+
+There are two ways to use PDownloader:
+
+### Pre-built executable
+
+Download the archive for your operating system from the
+[Releases page](https://github.com/erfanmousavi-dev/PDownloader/releases) and run it.
+
+> **A note about antivirus warnings:** the executable is not code-signed, so your
+> system may warn that it is unsafe. If you downloaded it from the official Releases
+> page, you can choose **Run Anyway** (or the equivalent option on your system).
+
+### From source
 
 ```bash
 git clone https://github.com/erfanmousavi-dev/PDownloader.git
-```
-
-```bash
 cd PDownloader
-```
-
-```bash
 python -m venv venv
 ```
 
-### Linux / macOS
+Activate the virtual environment:
 
 ```bash
+# Linux / macOS
 source venv/bin/activate
 ```
 
-### Windows (PowerShell)
-
 ```powershell
+# Windows (PowerShell)
 venv\Scripts\Activate.ps1
 ```
 
-Install the dependencies:
+Install the dependencies and start the app:
 
 ```bash
 pip install -r requirements.txt
-```
-
-Run the application:
-
-```bash
 python main.py
 ```
 
 ---
 
-# Usage
+## Usage
 
 Everything happens on one screen:
 
 1. Paste one or more links into the input and press **Enter**.
-2. Press **Ctrl+S** (or click **Download**) to start downloading the queue.
-3. Watch the progress bars. Use **Ctrl+O** for settings and **Ctrl+L** for logs at any time.
+2. Press **Ctrl+S** (or click **Download**) to download the queue.
+3. Watch the progress bars. Open **Options** with **Ctrl+O** and **Logs** with
+   **Ctrl+L** at any time.
+
+Links can be separated by spaces or commas. Duplicate links are ignored.
+
+---
+
+## Keyboard shortcuts
 
 | Key | Action |
 | --- | --- |
 | **Enter** | Add the pasted link(s) to the queue |
 | **Ctrl+S** | Download every link in the queue |
 | **Ctrl+R** | Remove the selected link |
-| **Ctrl+O** | Open options |
-| **Ctrl+L** | Open logs |
+| **Ctrl+O** | Open Options |
+| **Ctrl+L** | Open Logs |
 | **Ctrl+Q** | Quit |
 
-Links can be separated by spaces or commas, and duplicate links are ignored.
 All buttons also work with the mouse.
 
 ---
 
-# Features
-
-* Video and audio downloads using yt-dlp
-* Terminal user interface using Textual
-* Single screen for links, progress, options and logs
-* Multiple download links
-* Custom download location
-* Download quality selection
-* Proxy support
-* Browser cookie support
-* Live download progress with speed and ETA
-* Application logs for debugging
-
----
-
-# Supported Websites
-
-PDownloader uses **yt-dlp**, so it supports many websites.
-
-I have tested:
-
-* YouTube
-* SoundCloud
-* Other websites supported by yt-dlp
-
-If a website does not work, please open an issue with:
-
-* Website URL
-* Error message from the logs
-* Your operating system
-
-and I will try to investigate the problem.
-
----
-
-# Settings
+## Settings
 
 Open **Options** (**Ctrl+O**) to change:
 
-* Download folder
-* Download quality
-* Proxy settings
-* Certificate verification
-* Browser cookie settings
+| Setting | Description |
+| --- | --- |
+| **Save folder** | Where downloaded files are stored. |
+| **Quality** | Low, Medium (up to 720p), or High (best available). |
+| **Use a proxy** | Send traffic through an HTTP or SOCKS5 proxy. |
+| **Type** | Proxy protocol: HTTP or SOCKS5. |
+| **Host / Port** | Proxy server address. |
+| **Trust all certificates** | Skip certificate checks. Only use this on networks you trust. |
+| **Use cookies from my browser** | Read cookies from your browser for sites that need a login. |
+| **Browser** | Which browser to read cookies from (Firefox or Chrome). |
 
 Settings are stored in `settings.json` next to the application.
 
 ---
 
-# How the Code Is Organized
+## Where files are saved
 
-The code is split into small pieces:
-
-```
-src/
-  models/     plain data: settings and the state of one download
-  services/   yt-dlp wrapper, progress and log storage
-  ui/         Textual screens, widgets and styles
-  paths.py    where settings, downloads and logs are kept
-```
-
-Downloading happens in a background thread. The downloader writes progress and log
-lines into `ProgressManager`; the UI reads them a few times per second and updates
-the widgets. There are no callbacks between the worker and the interface, which
-keeps the flow easy to follow.
+| What | Location |
+| --- | --- |
+| Downloads | The folder chosen in Options, or `downloads/` next to the app by default. |
+| Settings | `settings.json` next to the app. |
+| Saved logs | `logs/` next to the app, when you click **Save to file** in the Logs dialog. |
 
 ---
 
-# Contributing
+## Supported websites
 
-Contributions, bug reports, and suggestions are welcome.
+PDownloader uses yt-dlp, so it supports a very large number of websites. The ones I
+have tested are:
 
-If you find a problem, please open an issue or submit a pull request.
+- YouTube
+- SoundCloud
+- Other sites supported by yt-dlp
+
+If a site does not work, open an issue with:
+
+- The website URL.
+- The error message from the Logs dialog.
+- Your operating system.
 
 ---
 
-# License
+## Troubleshooting
 
-This project is open source. Check the repository license for more information.
+**A download fails, or the quality is low.**
+Install FFmpeg (see [Requirements](#requirements)) and try again. Without FFmpeg,
+yt-dlp cannot merge separate video and audio streams.
+
+**YouTube asks me to sign in, or reports a bot check.**
+Open **Options** and enable **Use cookies from my browser**. Choose the browser you
+use for YouTube. On Windows, close the browser first so its cookie database is not
+locked.
+
+**The proxy does not work.**
+Check the host and port, and make sure the proxy type is correct (HTTP or SOCKS5).
+
+**I need more details about a failure.**
+Open **Logs** with **Ctrl+L**, then click **Save to file** and include the log file
+in your issue.
+
+**My antivirus flags the executable.**
+The release binary is not code-signed. Build from source if you prefer, or only use
+releases from this repository.
+
+---
+
+## Project structure
+
+```
+PDownloader/
+├── main.py                 # entry point
+├── requirements.txt
+└── src/
+    ├── paths.py            # where settings, downloads, and logs live
+    ├── models/
+    │   ├── settings.py     # settings dataclass and JSON persistence
+    │   └── download.py     # state of one download
+    ├── services/
+    │   ├── downloader.py   # yt-dlp options and download loop
+    │   └── progress.py     # downloads and log storage
+    └── ui/
+        ├── app.py          # Textual app
+        ├── styles.py       # application CSS
+        ├── screens/        # main screen, options, and logs dialogs
+        └── widgets/        # download progress widget
+```
+
+Downloads run in a background thread. The downloader writes progress and log lines
+into `ProgressManager`, and the UI reads them on a timer. There are no callbacks
+between the worker and the interface, which keeps the flow easy to follow.
+
+---
+
+## Contributing
+
+Contributions, bug reports, and suggestions are welcome. If you find a problem,
+open an issue or submit a pull request with a short description and, when useful,
+the relevant logs.
+
+If you find PDownloader useful, consider giving the repository a star.
+
+---
+
+## AI assistance
+
+This project was built with help from AI tools, mainly for coding assistance,
+documentation, and cleanup. The code is reviewed and tested by me, and I remain
+responsible for it. If something looks wrong or unnecessarily complex, please
+open an issue instead of assuming it is intentional.
+
+---
+
+## License
+
+MIT License. See [LICENSE](LICENSE) for details.
